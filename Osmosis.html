@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Osmosis Simulation - Science Pulse</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h2 { margin: 8px 0 4px; font-size: 1.2rem; }
+    p { margin: 0 0 12px; font-size: 0.9rem; color: #94a3b8; text-align: center; }
+    canvas {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+    }
+    .controls {
+      margin-top: 14px;
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    label {
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+    }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <h2>Osmosis (ኦስሞሲስ)</h2>
+  <p>ሰማያዊዎቹ የውሃ ሞለኪውሎች በቀጭኑ ሽፋን ያልፋሉ፤ ቢጫዎቹ የጨው ሞለኪውሎች አያልፉም።</p>
+  <canvas id="sim" width="400" height="260"></canvas>
+
+  <div class="legend">
+    <span><span class="dot" style="background:#38bdf8"></span>ውሃ (Water)</span>
+    <span><span class="dot" style="background:#facc15"></span>ጨው (Solute)</span>
+  </div>
+
+  <div class="controls">
+    <button id="toggleBtn">አቁም (Pause)</button>
+    <label>
+      <span>ፍጥነት / ሙቀት (Speed):</span>
+      <span id="speedVal">2</span>
+    </label>
+    <input type="range" id="speed" min="1" max="5" step="0.5" value="2" />
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sim');
+    const ctx = canvas.getContext('2d');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const speedInput = document.getElementById('speed');
+    const speedVal = document.getElementById('speedVal');
+
+    let running = true;
+    const membraneX = canvas.width / 2;
+    const particles = [];
+
+    // 40 የውሃ ሞለኪውሎች (በግራ 28፣ በቀኝ 12)
+    for (let i = 0; i < 40; i++) {
+      const leftSide = i < 28;
+      particles.push({
+        type: 'water',
+        x: leftSide ? Math.random() * (membraneX - 20) + 10 : Math.random() * (membraneX - 20) + membraneX + 10,
+        y: Math.random() * (canvas.height - 20) + 10,
+        vx: (Math.random() - 0.5) * 2,
+        vy: (Math.random() - 0.5) * 2,
+        r: 4
+      });
+    }
+
+    // 10 የጨው ሞለኪውሎች (በቀኝ በኩል ብቻ - ከፍተኛ ክምችት)
+    for (let i = 0; i < 10; i++) {
+      particles.push({
+        type: 'solute',
+        x: Math.random() * (membraneX - 30) + membraneX + 15,
+        y: Math.random() * (canvas.height - 30) + 15,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: (Math.random() - 0.5) * 1.2,
+        r: 9
+      });
+    }
+
+    toggleBtn.onclick = () => {
+      running = !running;
+      toggleBtn.textContent = running ? 'አቁም (Pause)' : 'ጀምር (Play)';
+    };
+
+    speedInput.oninput = () => {
+      speedVal.textContent = speedInput.value;
+    };
+
+    function update() {
+      if (!running) return;
+      const spd = parseFloat(speedInput.value);
+
+      for (const p of particles) {
+        p.x += p.vx * spd;
+        p.y += p.vy * spd;
+
+        // የውጭ ግድግዳ
+        if (p.x - p.r < 0 || p.x + p.r > canvas.width) p.vx *= -1;
+        if (p.y - p.r < 0 || p.y + p.r > canvas.height) p.vy *= -1;
+
+        // የጨው ሞለኪውሎች ሽፋኑን (Membrane) ማለፍ አይችሉም
+        if (p.type === 'solute' && p.x - p.r < membraneX + 4) {
+          p.x = membraneX + 4 + p.r;
+          p.vx *= -1;
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Semi-permeable membrane (የተቆራረጠ መስመር)
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(membraneX, 0);
+      ctx.lineTo(membraneX, canvas.height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const p of particles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.type === 'water' ? '#38bdf8' : '#facc15';
+        ctx.fill();
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
